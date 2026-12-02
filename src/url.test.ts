@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { buildFormUrl, isAllowedNavigation, parseEvent } from "./url";
+import { b64url, buildFormUrl, buildLaunch, isAllowedNavigation, parseEvent } from "./url";
 
 describe("buildFormUrl", () => {
   it("builds and encodes everything", () => {
     const u = buildFormUrl({ baseUrl: "https://f.example.com/", slug: "on boarding", uid: "u 1&x", variant: "v2", locale: "de", hidden: { plan: "pro/1" }, prefill: { email: "a+b@c.co" }, includeAnswers: true });
-    expect(u).toBe("https://f.example.com/embed/on%20boarding?native=1&uid=u%201%26x&variant=v2&lang=de&answers=1&hidden.plan=pro%2F1&prefill.email=a%2Bb%40c.co");
+    expect(u).toBe("https://f.example.com/embed/on%20boarding?native=1&hold=1&uid=u%201%26x&variant=v2&lang=de&answers=1");
   });
   it("omits answers by default and requires a slug", () => {
-    expect(buildFormUrl({ baseUrl: "https://f.co", formId: "x" })).toBe("https://f.co/embed/x?native=1");
+    expect(buildFormUrl({ baseUrl: "https://f.co", formId: "x" })).toBe("https://f.co/embed/x?native=1&hold=1");
     expect(() => buildFormUrl({ baseUrl: "https://f.co" })).toThrow();
   });
 });
@@ -34,9 +34,10 @@ describe("parseEvent", () => {
 });
 
 describe("identity and appearance", () => {
-  it("adds signature, posthog, appearance, resume and attributes", () => {
+  it("keeps the signature, scheme and attributes out of the URL (they go in the init header and message)", () => {
     const u = buildFormUrl({ baseUrl: "https://f.co", slug: "x", uid: "u", uidSignature: "ab/c=", posthogSessionId: "s1", posthogDistinctId: "d1", resume: false, appearance: { colorScheme: "dark", accent: "#112233", fontFamily: "Inter" }, attributes: { plan: "pro", app_version: "1.2" } });
-    expect(u).toBe("https://f.co/embed/x?native=1&uid=u&uid_sig=ab%2Fc%3D&resume=0&ph_session=s1&ph_distinct=d1&scheme=dark&accent=%23112233&font=Inter&attrs.app_version=1.2&attrs.plan=pro");
+    expect(u).toBe("https://f.co/embed/x?native=1&hold=1&uid=u&resume=0&ph_session=s1&ph_distinct=d1&accent=%23112233&font=Inter");
+    expect(u).not.toMatch(/uid_sig|atlas|attrs\.|scheme=/);
   });
   it("reads posthog from a client object", () => {
     expect(buildFormUrl({ baseUrl: "https://f.co", slug: "x", posthog: { getSessionId: () => "S", getDistinctId: () => "D" } })).toContain("ph_session=S&ph_distinct=D");
@@ -68,7 +69,33 @@ describe("routes, consent and skip", () => {
 
 describe("startAt and errorDisplay", () => {
   it("sends section and errors=host", () => {
-    expect(buildFormUrl({ baseUrl: "https://f.co", slug: "x", startAt: "s 2", errorDisplay: "host" })).toBe("https://f.co/embed/x?native=1&section=s%202&errors=host");
+    expect(buildFormUrl({ baseUrl: "https://f.co", slug: "x", startAt: "s 2", errorDisplay: "host" })).toBe("https://f.co/embed/x?native=1&hold=1&section=s%202&errors=host");
     expect(buildFormUrl({ baseUrl: "https://f.co", slug: "x", errorDisplay: "inline" })).not.toContain("errors=");
   });
+});
+
+const dec = (h: string) => JSON.parse(Buffer.from(h, "base64url").toString("utf8")) as Record<string, string>;
+
+describe("buildLaunch", () => {
+  it("keeps secrets, attributes and scheme out of the address", () => {
+    const l = buildLaunch({ baseUrl: "https://f.co", slug: "x", uid: "u1", uidSignature: "sig", atlasToken: "jwt", startAt: "s2", attributes: { plan: "pro", n: 2 }, prefill: { email: "a@b.c" }, hidden: { src: "ad" }, appearance: { colorScheme: "dark", accent: "#112233" } });
+    expect(l.url).toBe("https://f.co/embed/x?native=1&hold=1&uid=u1&section=s2&accent=%23112233");
+    expect(dec(l.headers["x-formflow-init"])).toEqual({ uid_sig: "sig", atlas_token: "jwt", "hidden.src": "ad", "prefill.email": "a@b.c", "attrs.plan": "pro", "attrs.n": "2" });
+    expect(l.script).toBe('window.__ffInit={"attributes":{"plan":"pro","n":2},"scheme":"dark"};true;');
+  });
+  it("sends large attributes only through the init script", () => {
+    const big = { platforms: JSON.stringify(Array.from({ length: 400 }, (_, i) => `platform-${i}`)) };
+    const l = buildLaunch({ baseUrl: "https://f.co", slug: "x", uidSignature: "sig", attributes: big });
+    expect(dec(l.headers["x-formflow-init"])).toEqual({ uid_sig: "sig" });
+    expect(l.script).toContain("platform-399");
+  });
+  it("sends no header when there is nothing to send, and the key ignores attributes", () => {
+    const a = buildLaunch({ baseUrl: "https://f.co", slug: "x" });
+    expect(a.headers).toEqual({});
+    expect(buildLaunch({ baseUrl: "https://f.co", slug: "x", attributes: { a: 1 } }).key).toBe(a.key);
+  });
+  it("maps the web SDK options to address params", () => {
+    expect(buildFormUrl({ baseUrl: "https://f.co", slug: "x", hideHeader: true, hideFooter: true, transparent: true, padding: 0, maxWidth: 640, errorDisplay: "host" })).toBe("https://f.co/embed/x?native=1&hold=1&errors=host&hideHeader=1&hideFooter=1&transparent=1&padding=0&maxWidth=640");
+  });
+  it("encodes UTF-8 as base64url", () => { for (const s of ["", "a", "ab", "abc", "é€😀 ok"]) expect(b64url(s)).toBe(Buffer.from(s).toString("base64url")); });
 });

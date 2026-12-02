@@ -20,7 +20,7 @@ export type DecideOptions = {
   posthogDistinctId?: string;
 };
 /** AsyncStorage-compatible. Without one, decisions are cached in memory only. */
-export type Storage = { getItem(k: string): Promise<string | null>; setItem(k: string, v: string): Promise<unknown> };
+export type Storage = { getItem(k: string): Promise<string | null>; setItem(k: string, v: string): Promise<unknown>; removeItem?(k: string): Promise<unknown> };
 
 export class FormFlowClient {
   private mem = new Map<string, OnboardingDecision>();

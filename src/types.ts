@@ -1,8 +1,9 @@
+import type { ReactElement } from "react";
 export type Scalar = string | number | boolean;
 export type Outcome = { passed?: boolean; outcomeId?: string; endingId?: string };
 
 export type FormFlowEvent =
-  | { type: "ready"; formId: string; data: { formId: string; versionId?: string; experimentId?: string; variantId?: string; locale: string } }
+  | { type: "ready"; formId: string; data: { formId: string; versionId?: string; experimentId?: string; variantId?: string; locale: string; /** Milliseconds from mount (or from adopting a prefetched form) to ready. */ ms?: number; /** "prefetch": a form warmed by FormFlow.prefetch was adopted. */ from?: "mount" | "prefetch" } }
   | { type: "view"; formId: string; data: Record<string, never> }
   | { type: "start"; formId: string; data: Record<string, never> }
   | { type: "step"; formId: string; data: { index: number; fieldId: string; total: number } }
@@ -69,13 +70,37 @@ export type FormFlowConfig = {
   errorDisplay?: "inline" | "host";
   /** Show the in-form close button. Default false. */
   showClose?: boolean;
+  /** Shown until the form is ready: your element, `{ style: "skeleton", sections? }` (the default bars; sections draws that many step pills) or false for nothing. */
+  loader?: ReactElement | { style: "skeleton"; sections?: number } | false;
+  /** Colour (#hex) of the default skeleton. */
+  loaderColor?: string;
+  /** Hide the form header/hero band. */
+  hideHeader?: boolean;
+  /** Hide the footer branding (where the plan allows). */
+  hideFooter?: boolean;
+  /** Transparent page background so the form blends into your screen. */
+  transparent?: boolean;
+  /** Outer padding of the form in px (0 = flush). */
+  padding?: number;
+  /** Widest the form grows, px. */
+  maxWidth?: number;
+  /** Extra attributes about the device, on top of platform/os_version/locale: an object, or a function called per load (expo-device, react-native-device-info, your own). Yours in `attributes` still win. */
+  deviceInfo?: Record<string, Scalar> | (() => Record<string, Scalar>);
+  /** Milliseconds the form may take to become ready (default 10000). Then onError({ code: "load_timeout" }) and onTimeout fire once and the default UI offers a retry (ref.retry()). */
+  loadTimeoutMs?: number;
+  /** Adopt a form warmed by FormFlow.prefetch when its address matches (needs <FormFlowPrefetchHost/>). Default true. */
+  adopt?: boolean;
 };
 
 export type FormFlowCallbacks = {
+  /** The form is ready; `ms` and `from` tell how long it took and whether a prefetched form was used. */
   onReady?: (e: EventOf<"ready">["data"]) => void;
   onStart?: () => void;
   onStep?: (e: EventOf<"step">["data"]) => void;
   onAnswer?: (e: EventOf<"answer">["data"]) => void;
+  /** The form was submitted. Same name and meaning as the web SDK's onSubmit. */
+  onSubmit?: (e: EventOf<"complete">["data"]) => void;
+  /** @deprecated Use onSubmit. Called only when onSubmit is not given. */
   onComplete?: (e: EventOf<"complete">["data"]) => void;
   onClose?: () => void;
   onSkip?: () => void;
@@ -83,7 +108,7 @@ export type FormFlowCallbacks = {
   onRedirect?: (e: EventOf<"redirect">["data"]) => void;
   onProgress?: (e: EventOf<"progress">["data"]) => void;
   onError?: (e: { message: string; code?: string }) => void;
-  /** Load timeout in ms (default 3000) for the form to report ready; then onError({ code: "load_timeout" }) and onTimeout fire once. */
+  /** @deprecated Use loadTimeoutMs (config). */
   timeoutMs?: number;
   /** Called once if the form did not become ready in time. Continue your onboarding. */
   onTimeout?: () => void;

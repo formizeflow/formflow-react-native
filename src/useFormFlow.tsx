@@ -5,7 +5,7 @@ import { FormFlowForm, type FormFlowFormProps } from "./FormFlowForm";
 /**
  * Modal presentation. Render `modal` once in your tree and call `present()`:
  *   const { present, modal } = useFormFlow({ baseUrl, slug: "onboarding", uid });
- * The modal closes itself on `complete` and `close` (after your callbacks run).
+ * The modal closes itself on submit and `close` (after your callbacks run).
  */
 export function useFormFlow(props: Omit<FormFlowFormProps, "style">): { present: (override?: Partial<FormFlowFormProps>) => void; dismiss: () => void; isOpen: boolean; modal: ReactElement } {
   const [state, setState] = useState<Partial<FormFlowFormProps> | null>(null);
@@ -18,8 +18,9 @@ export function useFormFlow(props: Omit<FormFlowFormProps, "style">): { present:
         {state !== null && (
           <FormFlowForm
             showClose
+            adopt={false} // a Modal is its own window: a form drawn by the root host would sit behind it
             {...merged}
-            onComplete={(e) => { merged.onComplete?.(e); dismiss(); }}
+            onSubmit={(e) => { (merged.onSubmit ?? merged.onComplete)?.(e); dismiss(); }}
             onClose={() => { merged.onClose?.(); dismiss(); }}
           />
         )}

@@ -24,7 +24,7 @@ export const FormFlowView = forwardRef<FormFlowHandle, FormFlowViewProps>(functi
       {...props}
       ref={ref}
       slug={entry}
-      onComplete={(e) => { props.onComplete?.(e); finish("complete"); }}
+      onSubmit={(e) => { (props.onSubmit ?? props.onComplete)?.(e); finish("complete"); }}
       onSkip={() => { props.onSkip?.(); finish("skip"); }}
       onHoldout={(e) => { props.onHoldout?.(e); finish("holdout"); }}
       onClose={() => { props.onClose?.(); finish("close"); }}

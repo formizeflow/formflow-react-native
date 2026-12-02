@@ -8,6 +8,8 @@ Show FormFlow forms inside React Native apps. Built on `react-native-webview` (p
 npm install @formizeflow/react-native react-native-webview
 ```
 
+That is the whole install: the package ships compiled JavaScript with type declarations (`dist/`), and `react-native-webview` is its only required peer. `@react-native-async-storage/async-storage` is only for your own code (for example the `storage` of `FormFlowClient`).
+
 ## Onboarding on first launch
 
 ```tsx
@@ -22,7 +24,7 @@ export function Onboarding({ userId, onDone }: { userId: string; onDone: () => v
       uid={userId}                      // your stable user id
       hidden={{ app_version: "3.2.0", platform: "ios" }}
       onStep={(s) => console.log("step", s.index, "/", s.total)}
-      onComplete={async (c) => { await AsyncStorage.setItem("onboarded", "1"); onDone(); }}
+      onSubmit={async (c) => { await AsyncStorage.setItem("onboarded", "1"); onDone(); }}
       onClose={onDone}
       showClose
       style={{ flex: 1 }}
@@ -36,15 +38,15 @@ Read the answers server-side (REST API `GET /api/v1/forms/:id/submissions` or th
 ## Modal
 
 ```tsx
-const { present, modal } = useFormFlow({ baseUrl, slug: "nps", uid, onComplete: () => thank() });
+const { present, modal } = useFormFlow({ baseUrl, slug: "nps", uid, onSubmit: () => thank() });
 return <><Button title="Feedback" onPress={() => present()} />{modal}</>;
 ```
 
 ## Props
 
-`baseUrl`, `slug` (or `formId`, an alias), `uid`, `variant`, `locale`, `hidden`, `prefill`, `includeAnswers`, `showClose`, `style`; callbacks `onReady`, `onStart`, `onStep`, `onAnswer`, `onComplete`, `onClose`, `onError`, `onEvent`.
+`baseUrl`, `slug` (or `formId`, an alias), `uid`, `variant`, `locale`, `hidden`, `prefill`, `includeAnswers`, `showClose`, `style`; callbacks `onReady`, `onStart`, `onStep`, `onAnswer`, `onSubmit`, `onClose`, `onError`, `onEvent`. `onSubmit` is the web SDK's name; `onComplete` still works as a deprecated alias (used only when `onSubmit` is not given), so one handler map serves web and native.
 
-Events: `ready {formId, versionId, experimentId?, variantId?, locale}`, `view`, `start`, `step {index, fieldId, total}`, `answer {fieldId, type}`, `complete {submissionId, outcome, endingId, durationMs}`, `close`, `error`.
+Events: `ready {formId, versionId, experimentId?, variantId?, locale, ms, from}`, `view`, `start`, `step {index, fieldId, total}`, `answer {fieldId, type}`, `complete {submissionId, outcome, endingId, durationMs}`, `close`, `error`.
 
 Navigation stays on your FormFlow host; other links open in the system browser. The WebView user agent ends with `FormFlowRN/<version>`.
 
@@ -77,10 +79,10 @@ function Onboarding({ user, next }) {
       attributes={{ plan: user.plan }} appVersion="3.2.0"
       includeAnswers resume
       appearance={{ colorScheme: "system", accent: "#4f46e5" }}
-      timeoutMs={8000} onTimeout={next}
+      loadTimeoutMs={8000} onTimeout={next}
       onStep={(s) => { if (s.fieldId === "notifications_q") askNotifications(); }}
       onRequest={async (r) => (r.action === "notifications" ? (await requestPermission()) : "unsupported")}
-      onComplete={(c) => { save(c.answers); next(); }}
+      onSubmit={(c) => { save(c.answers); next(); }}
       onClose={next}
     />
   );
@@ -111,3 +113,39 @@ function Welcome({ user }) {
 ```
 
 `FormFlowView` is `FormFlowForm` with the bridge handled: `onDone({ reason })`, `onRoute(route, event)`, plus `onSkip`, `onHoldout`, `onRedirect` and every `FormFlowForm` prop. `consent` accepts `true | "granted" | false | "denied" | { statistics }`, is sent with the first load and pushed live afterwards. Without a consent signal the form forwards nothing to analytics destinations. `atlasToken` replaces `uidSignature` for apps on Atlas; `test` keeps integration traffic out of experiments.
+
+## Matching the web SDK
+
+Same names and meaning as the web embed: `loader`, `hideHeader`, `hideFooter`, `transparent`, `padding`, `maxWidth`, `errorDisplay="host"`, `startAt`, `atlasToken`, `onSubmit`.
+
+```tsx
+<FormFlowForm baseUrl={baseUrl} slug="survey" hideHeader hideFooter transparent padding={0} maxWidth={640}
+  loader={<MySpinner />}                      // or { style: "skeleton", sections: 4 }, or false; loaderColor="#e5e7eb"
+  onReady={({ ms, from }) => log("ready", ms, from)} />
+```
+
+## Load timeout and retry
+
+If the form is not ready within `loadTimeoutMs` (default 10000), or the page fails to load, `onError({ code: "load_timeout" })` (or `"load_failed"` with the reason) and `onTimeout` fire once, and the form shows a message with a retry button. `errorDisplay="host"` hides that UI so you can show your own and call `ref.current.retry()`. A late `ready` still clears the error. `timeoutMs` is the old name of `loadTimeoutMs`.
+
+## Prefetch
+
+```tsx
+import { FormFlow, FormFlowPrefetchHost } from "@formizeflow/react-native";
+
+// once, near the root, after the rest of your tree
+<FormFlowPrefetchHost />
+
+// any time before the screen opens, with the props the form will use
+FormFlow.prefetch("app-onboarding", { baseUrl, uid, uidSignature, attributes });
+```
+
+With a `FormFlowPrefetchHost` mounted the form loads off screen (at most two are kept, for five minutes) and a `FormFlowForm` or `FormFlowView` with the same slug, `uid`, signature and options adopts it: `onReady` then reports `from: "prefetch"` and `ms` near zero. A different attribute list or colour scheme is pushed after adoption. Without a host, `prefetch` makes one plain request to warm DNS, TLS and the server. Forms in a `<Modal>` (and `useFormFlow`) do not adopt (`adopt={false}`): the modal is a separate window. `prefetch` never throws.
+
+## What goes in the address
+
+Only the slug, `uid`, `startAt` (`section`), `variant`, locale, consent, `posthog` ids and the chrome options are in the URL. The uid signature, Atlas token, `hidden` and `prefill` values and the attributes are sent in an `x-formflow-init` request header (so they are not logged as part of an address), and the attributes and colour scheme are also handed to the page before it draws (`window.__ffInit`): the page stays hidden behind the loader until they are applied, so the first screen is right. Attributes too large for a header (about 6 KB encoded) travel only through the page bridge: conditions use them, server-side experiment targeting does not.
+
+## Optional device details
+
+`deviceInfo` (an object or a function) adds device attributes: `deviceInfo={() => ({ device_model: DeviceInfo.getModel() })}`. Your `attributes` still win.
