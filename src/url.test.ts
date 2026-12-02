@@ -65,3 +65,16 @@ describe("routes, consent and skip", () => {
     expect(parseEvent(JSON.stringify({ source: "formflow", type: "redirect", formId: "f", data: { url: "", route: "a/b" } }))?.type).toBe("redirect");
   });
 });
+
+describe("startAt and errorDisplay", () => {
+  it("sends section and errors=host", () => {
+    expect(buildFormUrl({ baseUrl: "https://f.co", slug: "x", startAt: "s 2", errorDisplay: "host" })).toBe("https://f.co/embed/x?native=1&section=s%202&errors=host");
+    expect(buildFormUrl({ baseUrl: "https://f.co", slug: "x", errorDisplay: "inline" })).not.toContain("errors=");
+  });
+  it("delivers error events to onError", async () => {
+    const { dispatch } = await import("./FormFlowForm");
+    let got: unknown;
+    dispatch({ type: "error", formId: "f", data: { message: "boom", code: "submit_failed" } }, { onError: (e) => { got = e; } });
+    expect(got).toEqual({ message: "boom", code: "submit_failed" });
+  });
+});

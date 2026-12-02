@@ -2,7 +2,7 @@ import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo
 import { Linking, type StyleProp, type ViewStyle } from "react-native";
 import { WebView as RNWebView, type WebViewMessageEvent, type WebViewProps } from "react-native-webview";
 import { collectAttributes } from "./attributes";
-import type { FormFlowCallbacks, FormFlowConfig, FormFlowEvent } from "./types";
+import type { FormFlowCallbacks, Scalar, FormFlowConfig, FormFlowEvent } from "./types";
 import { buildFormUrl, consentState, isAllowedNavigation, parseEvent } from "./url";
 import { USER_AGENT_SUFFIX } from "./version";
 
@@ -30,7 +30,12 @@ export function dispatch(e: FormFlowEvent, cb: FormFlowCallbacks): void {
   cb.onEvent?.(e);
 }
 
-export type FormFlowHandle = { /** Start over, ignoring saved progress. */ restart(): void; reload(): void; /** Move to a section when its conditions pass. */ goTo(sectionId: string): void; /** End the form as a skip. */ skip(): void };
+export type FormFlowHandle = {
+  /** Merge attributes into the running form (null deletes a key); every condition re-evaluates, nothing reloads. */
+  setAttributes(patch: Record<string, Scalar | null>): void;
+  /** Switch the colour scheme of the running form without reloading. */
+  setColorScheme(scheme: "light" | "dark" | "system"): void;
+  /** Start over, ignoring saved progress. */ restart(): void; reload(): void; /** Move to a section when its conditions pass. */ goTo(sectionId: string): void; /** End the form as a skip. */ skip(): void };
 
 export const FormFlowForm = forwardRef<FormFlowHandle, FormFlowFormProps>(function FormFlowForm(props, ref) {
   const { style, timeoutMs = 3000 } = props;
@@ -42,25 +47,36 @@ export const FormFlowForm = forwardRef<FormFlowHandle, FormFlowFormProps>(functi
   const url = useMemo(
     () => buildFormUrl(cfg),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [props.baseUrl, props.slug, props.formId, props.uid, props.uidSignature, props.variant, props.locale, JSON.stringify(props.hidden), JSON.stringify(props.prefill), props.includeAnswers, props.showClose, props.resume, fresh, JSON.stringify({ ...props.appearance, colorScheme: undefined }), props.posthogSessionId, props.posthogDistinctId, props.appVersion, props.atlasToken, props.skippable, props.returnUrl, props.test],
+    [props.baseUrl, props.slug, props.formId, props.uid, props.uidSignature, props.variant, props.locale, JSON.stringify(props.hidden), JSON.stringify(props.prefill), props.includeAnswers, props.showClose, props.resume, fresh, JSON.stringify({ ...props.appearance, colorScheme: undefined }), props.startAt, props.errorDisplay, props.posthogSessionId, props.posthogDistinctId, props.appVersion, props.atlasToken, props.skippable, props.returnUrl, props.test],
   );
   const call = useCallback((fn: string, arg: unknown) => web.current?.injectJavaScript(`window.FormFlow&&window.FormFlow.native&&window.FormFlow.native.${fn}(${JSON.stringify(arg)});true;`), []);
-  useImperativeHandle(ref, () => ({ restart: () => { ready.current = false; setFresh(true); setNonce((n) => n + 1); }, reload: () => web.current?.reload(), goTo: (sectionId) => call("receive", JSON.stringify({ type: "goTo", sectionId })), skip: () => call("receive", JSON.stringify({ type: "skip" })) }));
+  const sentAttrs = useRef<Record<string, Scalar>>(cfg.attributes ?? {});
+  const propAttrs = useRef<Record<string, Scalar>>(cfg.attributes ?? {});
+  const sentScheme = useRef(props.appearance?.colorScheme);
+  useImperativeHandle(ref, () => ({
+    setAttributes: (patch) => {
+      const next = { ...sentAttrs.current };
+      for (const [k, v] of Object.entries(patch)) { if (v === null) delete next[k]; else next[k] = v; }
+      sentAttrs.current = next;
+      call("setAttributes", patch);
+    },
+    setColorScheme: (s) => { sentScheme.current = s; call("setColorScheme", s); },
+    restart: () => { ready.current = false; setFresh(true); setNonce((n) => n + 1); }, reload: () => web.current?.reload(), goTo: (sectionId) => call("receive", JSON.stringify({ type: "goTo", sectionId })), skip: () => call("receive", JSON.stringify({ type: "skip" })),
+  }));
 
   // Attributes and the colour scheme changing while mounted are pushed into the page (every condition re-evaluates); they never reload it. The first values ride in the address.
-  const sentAttrs = useRef<Record<string, string | number | boolean>>(cfg.attributes ?? {});
   const attrKey = JSON.stringify(cfg.attributes ?? {});
   useEffect(() => {
-    const next = cfg.attributes ?? {}, prev = sentAttrs.current;
-    const patch: Record<string, string | number | boolean | null> = { ...next };
+    // Only keys the prop itself changed are sent, so a ref-set key survives an unrelated prop change.
+    const next = cfg.attributes ?? {}, prev = propAttrs.current;
+    const patch: Record<string, Scalar | null> = {};
+    for (const k of Object.keys(next)) if (prev[k] !== next[k]) patch[k] = next[k];
     for (const k of Object.keys(prev)) if (!(k in next)) patch[k] = null;
-    const changed = Object.keys(patch).some((k) => prev[k] !== patch[k]);
-    sentAttrs.current = next;
-    if (changed) call("setAttributes", patch);
+    propAttrs.current = next;
+    if (Object.keys(patch).length) { const m = { ...sentAttrs.current }; for (const [k, v] of Object.entries(patch)) { if (v === null) delete m[k]; else m[k] = v; } sentAttrs.current = m; call("setAttributes", patch); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attrKey]);
   const scheme = props.appearance?.colorScheme;
-  const sentScheme = useRef(scheme);
   useEffect(() => {
     if (scheme && scheme !== sentScheme.current) call("setColorScheme", scheme);
     sentScheme.current = scheme;

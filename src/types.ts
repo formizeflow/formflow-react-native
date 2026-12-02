@@ -63,6 +63,10 @@ export type FormFlowConfig = {
   returnUrl?: string;
   /** Integration tests: no exposure or conversion is counted. */
   test?: boolean;
+  /** Section id to open on, when its conditions pass. */
+  startAt?: string;
+  /** "host": the form shows no failure UI; the error reaches onError. Default "inline". */
+  errorDisplay?: "inline" | "host";
   /** Show the in-form close button. Default false. */
   showClose?: boolean;
 };

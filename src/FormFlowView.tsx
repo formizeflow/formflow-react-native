@@ -1,6 +1,6 @@
-import React, { useRef } from "react";
+import React, { forwardRef, useRef } from "react";
 import { Linking } from "react-native";
-import { FormFlowForm, type FormFlowFormProps } from "./FormFlowForm";
+import { FormFlowForm, type FormFlowFormProps, type FormFlowHandle } from "./FormFlowForm";
 import { routeOf } from "./url";
 
 /** Why the form is finished: the app should leave the screen. */
@@ -16,12 +16,13 @@ export type FormFlowViewProps = Omit<FormFlowFormProps, "slug" | "formId"> & {
 };
 
 /** <FormFlowView entry uid uidSignature consent onRoute onDone onSkip/>: the form in a WebView with its bridge messages handled for you. */
-export function FormFlowView({ entry, onRoute, onDone, ...props }: FormFlowViewProps) {
+export const FormFlowView = forwardRef<FormFlowHandle, FormFlowViewProps>(function FormFlowView({ entry, onRoute, onDone, ...props }, ref) {
   const done = useRef(false);
   const finish = (reason: FormFlowDone["reason"]) => { if (!done.current) { done.current = true; onDone?.({ reason }); } };
   return (
     <FormFlowForm
       {...props}
+      ref={ref}
       slug={entry}
       onComplete={(e) => { props.onComplete?.(e); finish("complete"); }}
       onSkip={() => { props.onSkip?.(); finish("skip"); }}
@@ -35,4 +36,4 @@ export function FormFlowView({ entry, onRoute, onDone, ...props }: FormFlowViewP
       }}
     />
   );
-}
+});

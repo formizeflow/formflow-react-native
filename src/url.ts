@@ -20,6 +20,8 @@ export function buildFormUrl(c: FormFlowConfig): string {
   if (c.skippable) q.push("skippable=1");
   if (c.returnUrl) q.push(`return_url=${enc(c.returnUrl)}`);
   if (c.test) q.push("test=1");
+  if (c.startAt) q.push(`section=${enc(c.startAt)}`);
+  if (c.errorDisplay === "host") q.push("errors=host");
   if (c.resume === false) q.push("resume=0");
   const sid = c.posthogSessionId ?? c.posthog?.getSessionId?.();
   const did = c.posthogDistinctId ?? c.posthog?.getDistinctId?.();

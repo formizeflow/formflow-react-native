@@ -87,7 +87,7 @@ function Onboarding({ user, next }) {
 }
 ```
 
-`uidSignature` is an HMAC of `uid` computed on your server (see the docs page "Mobile apps"). `ref.current.restart()` starts over without saved progress. `posthog` (optional) links the PostHog session and distinct id. In the form, a link such as `[Enable notifications](https://example.com/#ff-action=notifications)` triggers `onRequest`; the return value goes back to the form.
+`uidSignature` is an HMAC of `uid` computed on your server (see the docs page "Mobile apps"). `ref.current.restart()` starts over without saved progress. The ref (on `FormFlowForm` and `FormFlowView`) also has `reload()`, `goTo(sectionId)`, `skip()`, `setAttributes(patch)` (merges into the running form, `null` deletes a key, no reload) and `setColorScheme("light" | "dark" | "system")`. `startAt` (a section id) opens the form on that section when its conditions pass. `errorDisplay="host"` hides the form's own failure messages; the error reaches `onError`. `posthog` (optional) links the PostHog session and distinct id. In the form, a link such as `[Enable notifications](https://example.com/#ff-action=notifications)` triggers `onRequest`; the return value goes back to the form.
 
 ## FormFlowView and useFormFlowOnboarding
 
