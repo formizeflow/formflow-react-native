@@ -9,16 +9,16 @@ export type FormFlowEvent =
   | { type: "answer"; formId: string; data: { fieldId: string; type: string; value?: unknown } }
   | { type: "complete"; formId: string; data: { submissionId: string; outcome: Outcome; endingId?: string; durationMs?: number; queued?: boolean; answers?: Record<string, unknown> } }
   | { type: "request"; formId: string; data: FormFlowRequest }
-  | { type: "progress"; formId: string; data: { step: number; total: number; percent: number } }
+  | { type: "progress"; formId: string; data: { step: number; total: number; percent: number; sectionId?: string; title?: string } }
   | { type: "close"; formId: string; data: Record<string, never> }
   | { type: "skip"; formId: string; data: Record<string, never> }
   | { type: "holdout"; formId: string; data: { experimentId: string; redirectUrl?: string } }
   /** An ending asked to leave. `route` is its ctaRoute; `url` is empty when only a route is set, and may be a custom scheme (myapp://tool/x). */
   | { type: "redirect"; formId: string; data: { url: string; route?: string; target?: "top" | "blank" | "self" } }
-  | { type: "error"; formId: string; data: { message: string } };
+  | { type: "error"; formId: string; data: { message: string; code?: string } };
 
 /** The form asks the app to do something: notifications, tracking, open a URL, sign in, deep link, or a custom name. */
-export type FormFlowRequest = { requestId: string; action: string; params: Record<string, string> };
+export type FormFlowRequest = { requestId: string; action: string; params: Record<string, string>; /** set when an app_action field asked */ fieldId?: string };
 
 export type EventOf<T extends FormFlowEvent["type"]> = Extract<FormFlowEvent, { type: T }>;
 
@@ -77,8 +77,9 @@ export type FormFlowCallbacks = {
   onSkip?: () => void;
   onHoldout?: (e: EventOf<"holdout">["data"]) => void;
   onRedirect?: (e: EventOf<"redirect">["data"]) => void;
-  onError?: (e: { message: string }) => void;
-  /** Load timeout in ms (default 8000) for the form to report ready. */
+  onProgress?: (e: EventOf<"progress">["data"]) => void;
+  onError?: (e: { message: string; code?: string }) => void;
+  /** Load timeout in ms (default 3000) for the form to report ready; then onError({ code: "load_timeout" }) and onTimeout fire once. */
   timeoutMs?: number;
   /** Called once if the form did not become ready in time. Continue your onboarding. */
   onTimeout?: () => void;

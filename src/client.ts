@@ -39,7 +39,7 @@ export class FormFlowClient {
   async decide(d: DecideOptions): Promise<OnboardingDecision> {
     const f = this.o.fetch ?? fetch;
     const ctl = typeof AbortController === "function" ? new AbortController() : null;
-    const t = ctl ? setTimeout(() => ctl.abort(), this.o.timeoutMs ?? 8000) : null;
+    const t = ctl ? setTimeout(() => ctl.abort(), this.o.timeoutMs ?? 1500) : null;
     try {
       const res = await f(`${this.o.baseUrl.replace(/\/+$/, "")}/api/v1/public/onboarding/decide`, {
         method: "POST",
