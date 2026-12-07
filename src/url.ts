@@ -53,7 +53,7 @@ export function buildFormUrl(c: FormFlowConfig): string {
   const slug = c.slug ?? c.formId;
   if (!slug) throw new Error("FormFlow: slug is required");
   const base = c.baseUrl.replace(/\/+$/, "");
-  const q: string[] = ["native=1", "hold=1"];
+  const q: string[] = ["native=1", "hold=1", `sdk=${enc(c.sdk ?? "react-native")}`];
   if (c.uid) q.push(`uid=${enc(c.uid)}`);
   if (c.variant) q.push(`variant=${enc(c.variant)}`);
   if (c.locale) q.push(`lang=${enc(c.locale)}`);

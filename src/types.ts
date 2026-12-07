@@ -28,6 +28,8 @@ export type PostHogLike = { getDistinctId?: () => string; getSessionId?: () => s
 export type FormFlowConfig = {
   /** Origin of your FormFlow host, e.g. https://forms.example.com */
   baseUrl: string;
+  /** Which SDK opened the form, for the funnel's surface breakdown. Default "react-native"; the Expo SDK sets "expo". */
+  sdk?: string;
   /** Form slug. */
   slug?: string;
   /** Alias of slug: the /embed route resolves forms by slug. */
