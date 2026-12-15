@@ -56,6 +56,7 @@ export function buildFormUrl(c: FormFlowConfig): string {
   const q: string[] = ["native=1", "hold=1", `sdk=${enc(c.sdk ?? "react-native")}`];
   if (c.uid) q.push(`uid=${enc(c.uid)}`);
   if (c.variant) q.push(`variant=${enc(c.variant)}`);
+  if (c.variant && c.experimentId) q.push(`xp=${enc(c.experimentId)}`);
   if (c.locale) q.push(`lang=${enc(c.locale)}`);
   if (c.includeAnswers) q.push("answers=1");
   if (c.showClose) q.push("close=1");
@@ -65,6 +66,7 @@ export function buildFormUrl(c: FormFlowConfig): string {
   if (c.returnUrl) q.push(`return_url=${enc(c.returnUrl)}`);
   if (c.test) q.push("test=1");
   if (c.startAt) q.push(`section=${enc(c.startAt)}`);
+  if (c.journeyStage) q.push(`js=${enc(c.journeyStage)}`);
   if (c.errorDisplay === "host") q.push("errors=host");
   if (c.resume === false) q.push("resume=0");
   const sid = c.posthogSessionId ?? c.posthog?.getSessionId?.();
@@ -99,12 +101,12 @@ const hostOf = (u: string): string | null => { const m = /^https?:\/\/([^/?#]+)/
 
 /** Only the configured host (and about:blank) may load inside the WebView; everything else opens outside. */
 export function isAllowedNavigation(url: string, baseUrl: string): boolean {
-  if (url === "about:blank") return true;
+  if (url === "about:blank" || url === "about:srcdoc") return true; // srcdoc: custom-component and lottie frames
   const h = hostOf(url);
   return h !== null && h === hostOf(baseUrl);
 }
 
-const TYPES = new Set(["request", "ready", "view", "start", "step", "answer", "complete", "submit", "progress", "close", "error", "resize", "skip", "holdout", "redirect"]);
+const TYPES = new Set(["request", "ready", "view", "start", "step", "answer", "complete", "submit", "progress", "close", "error", "resize", "skip", "holdout", "redirect", "unsupported"]);
 
 /** Parse a WebView message. Returns null for anything that is not a FormFlow message. `submit` is folded into `complete`; `resize` is dropped. */
 export function parseEvent(raw: unknown): FormFlowEvent | null {

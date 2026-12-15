@@ -5,10 +5,10 @@ import { FormFlowClient, decisionToProps, type DecideOptions, type Storage } fro
  * Ask FormFlow whether to show the onboarding entry. `status` is "loading", then "show" (render <FormFlowView entry={...} {...props}/>) or "skip"
  * (holdout, already done, offline without a cached decision: carry on with your app; a failure never blocks).
  */
-export function useFormFlowOnboarding(o: DecideOptions & { baseUrl: string; storage?: Storage; timeoutMs?: number }): { status: "loading" | "show" | "skip"; props: { slug: string; variant?: string } | null } {
+export function useFormFlowOnboarding(o: DecideOptions & { baseUrl: string; storage?: Storage; timeoutMs?: number }): { status: "loading" | "show" | "skip"; props: NonNullable<ReturnType<typeof decisionToProps>> | null } {
   const { baseUrl, storage, timeoutMs, ...d } = o;
   const client = useMemo(() => new FormFlowClient({ baseUrl, storage, timeoutMs }), [baseUrl, storage, timeoutMs]);
-  const [props, setProps] = useState<{ slug: string; variant?: string } | null | undefined>(undefined);
+  const [props, setProps] = useState<NonNullable<ReturnType<typeof decisionToProps>> | null | undefined>(undefined);
   useEffect(() => {
     let live = true;
     client.decide(d).then((r) => live && setProps(decisionToProps(r)), () => live && setProps(null));

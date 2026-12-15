@@ -16,7 +16,9 @@ export type FormFlowEvent =
   | { type: "holdout"; formId: string; data: { experimentId: string; redirectUrl?: string } }
   /** An ending asked to leave. `route` is its ctaRoute; `url` is empty when only a route is set, and may be a custom scheme (myapp://tool/x). */
   | { type: "redirect"; formId: string; data: { url: string; route?: string; target?: "top" | "blank" | "self" } }
-  | { type: "error"; formId: string; data: { message: string; code?: string } };
+  | { type: "error"; formId: string; data: { message: string; code?: string } }
+  /** A form feature fell back (autoplay blocked, a custom component did not load). It is also recorded as formflow_unsupported_feature; the default dispatch warns in __DEV__ only. */
+  | { type: "unsupported"; formId: string; data: { feature: string; fieldId?: string } };
 
 /** The form asks the app to do something: notifications, tracking, open a URL, sign in, deep link, or a custom name. */
 export type FormFlowRequest = { requestId: string; action: string; params: Record<string, string>; /** set when an app_action field asked */ fieldId?: string };
@@ -51,6 +53,8 @@ export type FormFlowConfig = {
   appearance?: { colorScheme?: "light" | "dark" | "system"; accent?: string; fontFamily?: string };
   /** Force an experiment variant id. */
   variant?: string;
+  /** With a variant from `decide` (decisionToProps): the experiment it belongs to, so a test with exposeAt records the exposure at its step in this form. */
+  experimentId?: string;
   locale?: string;
   hidden?: Record<string, Scalar>;
   prefill?: Record<string, Scalar>;
@@ -68,8 +72,12 @@ export type FormFlowConfig = {
   test?: boolean;
   /** Section id to open on, when its conditions pass. */
   startAt?: string;
+  /** Journey stage this form is opened for (decisionToProps sets it from decide): shows that stage's deferred steps and completes that stage. */
+  journeyStage?: string;
   /** "host": the form shows no failure UI; the error reaches onError. Default "inline". */
   errorDisplay?: "inline" | "host";
+  /** Android: the hardware back button asks the form to exit (its onExitIntent / onSkip prompt first, then onClose) instead of leaving the screen. Default false; useFormFlow does it for its modal. */
+  interceptBack?: boolean;
   /** Show the in-form close button. Default false. */
   showClose?: boolean;
   /** Shown until the form is ready: your element, `{ style: "skeleton", sections? }` (the default bars; sections draws that many step pills) or false for nothing. */
@@ -130,7 +138,10 @@ export type OnboardingDecision = {
   versionId?: string | null;
   reason: string;
   definition?: unknown;
-  resume?: Record<string, unknown> | null;
+  /** The saved partial: `sectionId` is where the person left; decisionToProps returns it as startAt. */
+  resume?: { token?: string; submissionId?: string; sectionId?: string; progress?: { answered: number; total: number; percent: number } } | null;
+  /** The journey stage this decision is for, when the form belongs to a journey. */
+  journeyStep?: { journeyId: string; stageId: string; name: string; index: number; total: number } | null;
   /** Set by the SDK when the network failed and a cached decision was returned. */
   fromCache?: boolean;
 };

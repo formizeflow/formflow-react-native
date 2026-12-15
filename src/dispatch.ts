@@ -1,5 +1,7 @@
 import type { FormFlowCallbacks, FormFlowEvent } from "./types";
 
+declare const __DEV__: boolean | undefined;
+
 /** Dispatch one parsed event to the matching callbacks. Exported for tests. */
 export function dispatch(e: FormFlowEvent, cb: FormFlowCallbacks): void {
   switch (e.type) {
@@ -14,6 +16,8 @@ export function dispatch(e: FormFlowEvent, cb: FormFlowCallbacks): void {
     case "holdout": cb.onHoldout?.(e.data); break;
     case "redirect": cb.onRedirect?.(e.data); break;
     case "error": cb.onError?.(e.data); break;
+    // production falls back silently (the frame already recorded formflow_unsupported_feature); a developer sees why
+    case "unsupported": if (typeof __DEV__ !== "undefined" && __DEV__) console.warn(`[FormFlow] ${e.data.feature} is not supported in this WebView${e.data.fieldId ? ` (field ${e.data.fieldId})` : ""}; the form fell back.`); break;
   }
   cb.onEvent?.(e);
 }

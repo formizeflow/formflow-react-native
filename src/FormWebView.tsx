@@ -30,10 +30,12 @@ export const FormWebView = forwardRef<WebViewHandle, { launch: Launch; baseUrl: 
       automaticallyAdjustContentInsets={false}
       contentInsetAdjustmentBehavior="never"
       setSupportMultipleWindows={false}
-      originWhitelist={["https://*", "http://*"]}
+      originWhitelist={["https://*", "http://*", "about:*"]}
       javaScriptEnabled
       domStorageEnabled
       keyboardDisplayRequiresUserAction={false}
+      allowsInlineMediaPlayback
+      mediaPlaybackRequiresUserAction={false}
     />
   );
 });

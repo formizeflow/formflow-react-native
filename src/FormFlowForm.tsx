@@ -1,5 +1,5 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { View, type StyleProp, type ViewStyle } from "react-native";
+import { BackHandler, View, type StyleProp, type ViewStyle } from "react-native";
 import { collectAttributes, diffAttributes } from "./attributes";
 import { FormWebView } from "./FormWebView";
 import { Loader, RetryNotice } from "./Loader";
@@ -17,7 +17,7 @@ export type FormFlowHandle = {
   setAttributes(patch: Record<string, Scalar | null>): void;
   /** Switch the colour scheme of the running form without reloading. */
   setColorScheme(scheme: "light" | "dark" | "system"): void;
-  /** Start over, ignoring saved progress. */ restart(): void; reload(): void; /** Load the form again after a timeout or failed load (the default UI's button calls this). */ retry(): void; /** Move to a section when its conditions pass. */ goTo(sectionId: string): void; /** End the form as a skip. */ skip(): void };
+  /** Start over, ignoring saved progress. */ restart(): void; reload(): void; /** Load the form again after a timeout or failed load (the default UI's button calls this). */ retry(): void; /** Move to a section when its conditions pass. */ goTo(sectionId: string): void; /** End the form as a skip. */ skip(): void; /** Close the form the way its own close button does: the exit prompt (onExitIntent / onSkip) first when the form has one, then onClose. Call it from your back handling or close control. */ requestExit(): void };
 
 export const FormFlowForm = forwardRef<FormFlowHandle, FormFlowFormProps>(function FormFlowForm(props, ref) {
   const { style, loadTimeoutMs = props.timeoutMs ?? 10000 } = props;
@@ -33,7 +33,7 @@ export const FormFlowForm = forwardRef<FormFlowHandle, FormFlowFormProps>(functi
   const launch = useMemo(
     () => buildLaunch(cfg),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [props.baseUrl, props.slug, props.formId, props.uid, props.uidSignature, props.variant, props.locale, JSON.stringify(props.hidden), JSON.stringify(props.prefill), props.includeAnswers, props.showClose, props.resume, fresh, JSON.stringify({ ...props.appearance, colorScheme: undefined }), props.startAt, props.errorDisplay, props.posthogSessionId, props.posthogDistinctId, props.appVersion, props.atlasToken, props.skippable, props.returnUrl, props.test, props.hideHeader, props.hideFooter, props.transparent, props.padding, props.maxWidth],
+    [props.baseUrl, props.slug, props.formId, props.uid, props.uidSignature, props.variant, props.locale, JSON.stringify(props.hidden), JSON.stringify(props.prefill), props.experimentId, props.includeAnswers, props.showClose, props.resume, fresh, JSON.stringify({ ...props.appearance, colorScheme: undefined }), props.startAt, props.errorDisplay, props.posthogSessionId, props.posthogDistinctId, props.appVersion, props.atlasToken, props.skippable, props.returnUrl, props.test, props.hideHeader, props.hideFooter, props.transparent, props.padding, props.maxWidth],
   );
   // A form warmed by FormFlow.prefetch with the same address and identity: peek while rendering, claim in the effect below.
   const [adopting, setAdopting] = useState(() => props.adopt !== false && poolPeek(launch));
@@ -41,6 +41,11 @@ export const FormFlowForm = forwardRef<FormFlowHandle, FormFlowFormProps>(functi
   const entryRef = useRef<PoolEntry | null>(null);
   const target = useCallback(() => entryRef.current?.handle ?? web.current, []);
   const call = useCallback((fn: string, arg: unknown) => target()?.injectJavaScript(`window.FormFlow&&window.FormFlow.native&&window.FormFlow.native.${fn}(${JSON.stringify(arg)});true;`), [target]);
+  // A form that is not ready has no exit prompt to run: close at once. Otherwise the frame asks, and posts `close` when the visitor leaves.
+  const exit = useCallback(() => {
+    if (status !== "ready") { live.current(JSON.stringify({ source: "formflow", type: "close", formId: "", data: {} })); return; }
+    call("receive", JSON.stringify({ type: "requestExit" }));
+  }, [call, status]);
   const sentAttrs = useRef<Record<string, Scalar>>(cfg.attributes);
   const propAttrs = useRef<Record<string, Scalar>>(cfg.attributes);
   const sentScheme = useRef(props.appearance?.colorScheme);
@@ -55,7 +60,15 @@ export const FormFlowForm = forwardRef<FormFlowHandle, FormFlowFormProps>(functi
     },
     setColorScheme: (s) => { sentScheme.current = s; call("setColorScheme", s); },
     restart: () => reset(true), retry: () => reset(false), reload: () => target()?.reload(), goTo: (sectionId) => call("receive", JSON.stringify({ type: "goTo", sectionId })), skip: () => call("receive", JSON.stringify({ type: "skip" })),
+    requestExit: () => exit(),
   }));
+
+  // Android's hardware back button runs the form's exit prompt instead of leaving the screen.
+  useEffect(() => {
+    if (!props.interceptBack) return;
+    const s = BackHandler.addEventListener("hardwareBackPress", () => { exit(); return true; });
+    return () => s.remove();
+  }, [props.interceptBack, exit]);
 
   // Attributes and the colour scheme changing while mounted are pushed into the page (every condition re-evaluates); they never reload it. The first values ride in the init script.
   const attrKey = JSON.stringify(cfg.attributes);

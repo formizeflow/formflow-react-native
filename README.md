@@ -124,6 +124,10 @@ Same names and meaning as the web embed: `loader`, `hideHeader`, `hideFooter`, `
   onReady={({ ms, from }) => log("ready", ms, from)} />
 ```
 
+## Exit, back button and unsupported features
+
+`ref.requestExit()` closes the form the way its own close button does: when the form has an exit prompt (`onExitIntent`, else `onSkip`) it shows it first, and `onClose` fires when the visitor leaves (at once when there is none or the form is not ready). `interceptBack` does this for the Android hardware back button; the `useFormFlow` modal always does. Media autoplay works inline (`allowsInlineMediaPlayback`, no user gesture needed). `decisionToProps` returns `variant`, `experimentId` (so a test with `exposeAt` records its exposure at that step inside the form; `decide` itself does not expose) and `startAt` (the section a saved partial stopped at). A form feature the WebView could not run falls back silently in production and is recorded as `formflow_unsupported_feature`; in development it also logs a warning, and `onEvent` receives `{ type: "unsupported", data: { feature, fieldId? } }`.
+
 ## Load timeout and retry
 
 If the form is not ready within `loadTimeoutMs` (default 10000), or the page fails to load, `onError({ code: "load_timeout" })` (or `"load_failed"` with the reason) and `onTimeout` fire once, and the form shows a message with a retry button. `errorDisplay="host"` hides that UI so you can show your own and call `ref.current.retry()`. A late `ready` still clears the error. `timeoutMs` is the old name of `loadTimeoutMs`.

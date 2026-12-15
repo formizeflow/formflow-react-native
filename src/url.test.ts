@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("react-native", () => ({ Platform: { OS: "ios", Version: "17" } }));
 import { b64url, buildFormUrl, buildLaunch, isAllowedNavigation, parseEvent } from "./url";
+import { decisionToProps } from "./client";
 
 describe("buildFormUrl", () => {
   it("builds and encodes everything", () => {
@@ -97,5 +99,22 @@ describe("buildLaunch", () => {
   it("maps the web SDK options to address params", () => {
     expect(buildFormUrl({ baseUrl: "https://f.co", slug: "x", hideHeader: true, hideFooter: true, transparent: true, padding: 0, maxWidth: 640, errorDisplay: "host" })).toBe("https://f.co/embed/x?native=1&hold=1&sdk=react-native&errors=host&hideHeader=1&hideFooter=1&transparent=1&padding=0&maxWidth=640");
   });
+  it("carries the experiment of a decided variant (exposeAt) and allows srcdoc frames", () => {
+    expect(buildFormUrl({ baseUrl: "https://f.co", slug: "x", variant: "v2", experimentId: "exp_1" })).toBe("https://f.co/embed/x?native=1&hold=1&sdk=react-native&variant=v2&xp=exp_1");
+    expect(buildFormUrl({ baseUrl: "https://f.co", slug: "x", experimentId: "exp_1" })).not.toContain("xp=");
+    expect(isAllowedNavigation("about:srcdoc", "https://f.co")).toBe(true);
+    expect(parseEvent(JSON.stringify({ source: "formflow", type: "unsupported", formId: "f", data: { feature: "media_autoplay" } }))?.type).toBe("unsupported");
+  });
+  it("turns a decision into props: variant, experiment and the section to resume at", () => {
+    expect(decisionToProps({ show: true, reason: "x", slug: "s", variantId: "v", experimentId: "e", resume: { sectionId: "sec2" } })).toEqual({ slug: "s", variant: "v", experimentId: "e", startAt: "sec2" });
+  });
   it("encodes UTF-8 as base64url", () => { for (const s of ["", "a", "ab", "abc", "é€😀 ok"]) expect(b64url(s)).toBe(Buffer.from(s).toString("base64url")); });
+});
+
+describe("journey stages", () => {
+  it("opens the form for the decided stage", () => {
+    const p = decisionToProps({ show: true, slug: "onb", reason: "ok", journeyStep: { journeyId: "jrn_1", stageId: "plan", name: "Plan", index: 1, total: 2 } });
+    expect(p?.journeyStage).toBe("plan");
+    expect(buildFormUrl({ baseUrl: "https://formize.net", slug: "onb", journeyStage: "plan" } as never)).toContain("js=plan");
+  });
 });

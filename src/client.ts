@@ -69,7 +69,8 @@ export class FormFlowClient {
 }
 
 /** Props for <FormFlowForm> from a decision, or null when the flow must be skipped (holdout, completed, no match). */
-export function decisionToProps(d: OnboardingDecision): { slug: string; variant?: string } | null {
+export function decisionToProps(d: OnboardingDecision): { slug: string; variant?: string; experimentId?: string; startAt?: string; journeyStage?: string } | null {
   if (!d.show || !d.slug) return null;
-  return { slug: d.slug, variant: d.variantId ?? undefined };
+  // experimentId lets the form's step events expose the arm (exposeAt); startAt reopens where a saved partial stopped
+  return { slug: d.slug, variant: d.variantId ?? undefined, experimentId: d.experimentId ?? undefined, startAt: d.resume?.sectionId, journeyStage: d.journeyStep?.stageId };
 }
