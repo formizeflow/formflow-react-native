@@ -1,8 +1,6 @@
 name: Release
 on:
   push: { tags: ["v*"] }
-  # the monorepo sync also starts it on the tag (gh workflow run release.yml --ref v<version>) in case the tag push fires no event
-  workflow_dispatch:
 permissions: { contents: read }
 jobs:
   release:

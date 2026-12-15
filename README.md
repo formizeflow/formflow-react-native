@@ -153,3 +153,7 @@ Only the slug, `uid`, `startAt` (`section`), `variant`, locale, consent, `postho
 ## Optional device details
 
 `deviceInfo` (an object or a function) adds device attributes: `deviceInfo={() => ({ device_model: DeviceInfo.getModel() })}`. Your `attributes` still win.
+
+## Exposure of a test with `exposeAt`
+
+Showing the form with `<FormFlowForm>` needs nothing extra: it loads the same embed page as the web embed, and that page reports each section as shown, so exposure is counted exactly like on the web (per platform in the results). If you only call `decide` and draw the step yourself, report it: `await client.expose({ experimentId, uid, uidSignature, at: { sectionId: 'choose_plan' } })` (idempotent per uid).

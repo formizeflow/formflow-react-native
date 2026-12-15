@@ -17,7 +17,7 @@ export type FormFlowEvent =
   /** An ending asked to leave. `route` is its ctaRoute; `url` is empty when only a route is set, and may be a custom scheme (myapp://tool/x). */
   | { type: "redirect"; formId: string; data: { url: string; route?: string; target?: "top" | "blank" | "self" } }
   | { type: "error"; formId: string; data: { message: string; code?: string } }
-  /** A form feature fell back (autoplay blocked, a custom component did not load). It is also recorded as formflow_unsupported_feature; the default dispatch warns in __DEV__ only. */
+  /** A form feature fell back (autoplay blocked, a custom component did not load). It is also recorded as formflow_fallback { feature }; the default dispatch warns in __DEV__ only. */
   | { type: "unsupported"; formId: string; data: { feature: string; fieldId?: string } };
 
 /** The form asks the app to do something: notifications, tracking, open a URL, sign in, deep link, or a custom name. */

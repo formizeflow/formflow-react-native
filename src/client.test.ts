@@ -19,6 +19,14 @@ describe("FormFlowClient", () => {
     await expect(c.decide({ entry: "e", uid: "other" })).rejects.toThrow();
     expect(await c.preload({ entry: "e", uid: "other" })).toBeNull();
   });
+  it("expose posts the signed uid and the step to the experiment's exposures route", async () => {
+    const f = vi.fn(() => ok({ recorded: true, variantId: "b" })) as unknown as typeof fetch;
+    const c = new FormFlowClient({ baseUrl: "https://f.co/", fetch: f });
+    expect(await c.expose({ experimentId: "exp_1", uid: "u", uidSignature: "sig", at: { sectionId: "choose_plan" } })).toEqual({ recorded: true, variantId: "b" });
+    const [url, init] = (f as unknown as { mock: { calls: [string, { body: string }][] } }).mock.calls[0];
+    expect(url).toBe("https://f.co/api/v1/public/experiments/exp_1/exposures");
+    expect(JSON.parse(init.body)).toMatchObject({ uid: "u", uid_sig: "sig", at: { sectionId: "choose_plan" } });
+  });
   it("maps a decision to props", () => {
     expect(decisionToProps(dec)).toEqual({ slug: "onb", variant: "b" });
     expect(decisionToProps({ show: false, reason: "holdout" })).toBeNull();

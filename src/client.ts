@@ -62,6 +62,15 @@ export class FormFlowClient {
     }
   }
 
+  /** Decide-only path: when your app draws a step of a test with `exposeAt` itself, count the person as exposed there. Idempotent per uid; the uid must be proven (uidSignature or atlasToken). Not needed when the form is shown through <FormFlowForm>: its section events do it. */
+  async expose(o: { experimentId: string; uid?: string; uidSignature?: string; atlasToken?: string; at: { sectionId?: string; fieldId?: string }; consent?: boolean }): Promise<{ recorded: boolean; variantId?: string; reason?: string }> {
+    const f = this.o.fetch ?? fetch;
+    const res = await f(`${this.o.baseUrl.replace(/\/+$/, "")}/api/v1/public/experiments/${encodeURIComponent(o.experimentId)}/exposures`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ uid: o.uid, uid_sig: o.uidSignature, atlas_token: o.atlasToken, at: o.at, consent: o.consent }) });
+    if (!res.ok) throw new Error(`expose ${res.status}`);
+    const j = await res.json();
+    return (j?.data ?? j) as { recorded: boolean; variantId?: string; reason?: string };
+  }
+
   /** Warm the decision cache before the onboarding step. Never throws. */
   async preload(d: DecideOptions): Promise<OnboardingDecision | null> {
     try { return await this.decide(d); } catch { return null; }
