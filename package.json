@@ -1,6 +1,6 @@
 {
   "name": "@formizeflow/react-native",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "Show FormFlow forms inside React Native apps (onboarding, surveys, feedback).",
   "license": "MIT",
   "repository": {
