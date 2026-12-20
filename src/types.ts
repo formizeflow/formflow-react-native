@@ -10,7 +10,7 @@ export type FormFlowEvent =
   | { type: "answer"; formId: string; data: { fieldId: string; type: string; value?: unknown } }
   | { type: "complete"; formId: string; data: { submissionId: string; outcome: Outcome; endingId?: string; durationMs?: number; queued?: boolean; answers?: Record<string, unknown> } }
   | { type: "request"; formId: string; data: FormFlowRequest }
-  | { type: "progress"; formId: string; data: { step: number; total: number; percent: number; sectionId?: string; title?: string } }
+  | { type: "progress"; formId: string; data: { step: number; total: number; percent: number; review?: boolean; sectionId?: string; title?: string } }
   | { type: "close"; formId: string; data: Record<string, never> }
   | { type: "skip"; formId: string; data: Record<string, never> }
   | { type: "holdout"; formId: string; data: { experimentId: string; redirectUrl?: string } }
